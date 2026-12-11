@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>强化符文三选一分析</title>
+<style>
+:root {
+  --bg: transparent;
+  --card: var(--color-background-secondary, #f4f6fa);
+  --card2: var(--color-background-tertiary, #e8ecf4);
+  --text: var(--color-text-primary, #141821);
+  --muted: var(--color-text-secondary, #5c6474);
+  --border: var(--color-border-primary, #dfe3ec);
+  --silver: #64748b;
+  --gold: #d97706;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --prism: #9333ea;
+  --prism-bg: rgba(147, 51, 234, 0.14);
+  --ok: #15803d;
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --card: var(--color-background-secondary, #1d222e);
+  --card2: var(--color-background-tertiary, #272e3d);
+  --text: var(--color-text-primary, #eef2f9);
+  --muted: var(--color-text-secondary, #9ea8ba);
+  --border: var(--color-border-primary, #30384b);
+  --silver: #94a3b8;
+  --gold: #f59e0b;
+  --gold-bg: rgba(245, 158, 11, 0.18);
+  --prism: #c084fc;
+  --prism-bg: rgba(192, 132, 252, 0.18);
+  --ok: #4ade80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; }
+body { padding: 10px 12px; }
+.head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.title { font-weight: 700; font-size: 14px; }
+.meta { font-size: 11px; color: var(--muted); }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cols.c1 { grid-template-columns: 1fr; }
+.cols.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slot { background: var(--card); border: 1.5px solid var(--border); border-radius: 9px; padding: 8px 9px; display: flex; flex-direction: column; gap: 5px; }
+.slot.best { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-bg); }
+.row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pos { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--card2); color: var(--muted); }
+.rarity { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+.rarity.silver { background: rgba(100,116,139,0.18); color: var(--silver); }
+.rarity.gold { background: var(--gold-bg); color: var(--gold); }
+.rarity.prismatic { background: var(--prism-bg); color: var(--prism); }
+.tier { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--gold); }
+.aname { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.fit { font-size: 11px; font-weight: 600; color: var(--ok); }
+.reason { font-size: 11px; color: var(--text); line-height: 1.4; }
+.desc { font-size: 11px; color: var(--muted); line-height: 1.38; }
+.foot { margin-top: 6px; font-size: 10px; color: var(--muted); }
+.ico { width: 13px; height: 13px; color: var(--gold); flex-shrink: 0; }
+</style>
+</head>
+<body>
+<template id="tpl-star">
+  <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>
+</template>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<div id="app"></div>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN = {};
+  try { EN = JSON.parse(document.getElementById("i18n-en").textContent || "{}"); } catch (_) {}
+  var lang = "zh";
+  function t(s) { return (lang === "en" && EN[s]) ? EN[s] : s; }
+
+  var nextId = 1, pending = {}, data = null;
+  function send(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function notify(method, params) { send({ method: method, params: params || {} }); }
+  function req(method, params) {
+    var id = nextId++;
+    send({ id: id, method: method, params: params || {} });
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; });
+  }
+  function reportSize() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    if (h > 0) notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height: h });
+  }
+  function starIcon() {
+    var tpl = document.getElementById("tpl-star");
+    return tpl ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (props[k] != null) n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function applyCtx(patch) {
+    if (!patch) return;
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme; html.style.colorScheme = patch.theme;
+    }
+    if (patch.locale) lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var k in vars) if (vars[k]) html.style.setProperty(k, vars[k]);
+  }
+  function rarityLabel(r) {
+    if (r === "silver") return t("白银");
+    if (r === "gold") return t("黄金");
+    if (r === "prismatic") return t("棱彩");
+    return t("符文");
+  }
+  function render() {
+    var root = document.getElementById("app");
+    root.textContent = "";
+    var d = data || {};
+    var slots = Array.isArray(d.slots) ? d.slots : [];
+    var recIdx = typeof d.recommendedIndex === "number" ? d.recommendedIndex : 0;
+
+    root.appendChild(el("div", { class: "head" }, [
+      el("span", { class: "title", text: t("强化符文三选一分析") }),
+      d.stage ? el("span", { class: "meta", text: d.stage }) : null,
+      d.targetCompName ? el("span", { class: "meta", text: t("目标：") + d.targetCompName }) : null
+    ]));
+
+    if (!slots.length) {
+      root.appendChild(el("div", { class: "meta", text: t("暂无强化符文数据") }));
+    } else {
+      var cls = slots.length === 1 ? "cols c1" : (slots.length === 2 ? "cols c2" : "cols");
+      root.appendChild(el("div", { class: cls }, slots.map(function (s, idx) {
+        var isBest = idx === recIdx;
+        var rar = s.rarity || "gold";
+        return el("div", { class: "slot" + (isBest ? " best" : "") }, [
+          el("div", { class: "row" }, [
+            el("span", { class: "pos", text: (s.position || "") + (isBest ? " · " + t("推荐") : "") }),
+            el("span", { class: "rarity " + rar, text: rarityLabel(rar) }),
+            el("span", { class: "tier", text: (s.tierRef || "-") + t("级") })
+          ]),
+          el("div", { class: "aname" }, [
+            isBest ? starIcon() : null,
+            document.createTextNode(s.name || "")
+          ]),
+          el("div", { class: "fit", text: t("契合度：") + (s.fitLabel || "") }),
+          el("div", { class: "reason", text: s.reason || "" }),
+          el("div", { class: "desc", text: (s.description || "").slice(0, 72) })
+        ]);
+      })));
+    }
+    if (d.policyNote) root.appendChild(el("div", { class: "foot", text: d.policyNote }));
+    reportSize();
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id]; if (!p) return; delete pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message || "error")); else p.res(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-result") {
+      data = (m.params && (m.params.structuredContent || m.params.data)) || m.params || null;
+      render();
+    } else if (m.method === "ui/notifications/host-context-changed") { applyCtx(m.params); render(); }
+    else if (m.method === "ui/resource-teardown" || m.method === "ping") { if (m.id !== undefined) send({ id: m.id, result: {} }); }
+  });
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  if (window.parent === window) { render(); return; }
+  req("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-tft-card-augment", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (init) {
+    applyCtx(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    render();
+  });
+})();
+</script>
+</body>
+</html>

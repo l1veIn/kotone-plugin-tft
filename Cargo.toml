@@ -1,0 +1,48 @@
+[package]
+name = "kotone-plugin-tft"
+version = "0.1.0"
+description = "Kotone 插件：云顶之弈（动态换季官方资料库、主流阵容与官方阵容码直写小队规划器、散件合成反查、强化符文分析与本机客户端战绩复盘）"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/l1veIn/kotone-plugin-tft"
+publish = false
+
+# 独立仓库：空 workspace，避免被上层目录的 workspace 捕获
+[workspace]
+
+[[bin]]
+name = "kotone-plugin-tft"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time", "fs"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

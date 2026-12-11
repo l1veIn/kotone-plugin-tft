@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>云顶阵容方案</title>
+<style>
+:root {
+  --bg: transparent;
+  --card: var(--color-background-secondary, #f4f6fa);
+  --card2: var(--color-background-tertiary, #e8ecf4);
+  --text: var(--color-text-primary, #141821);
+  --muted: var(--color-text-secondary, #5c6474);
+  --border: var(--color-border-primary, #dfe3ec);
+  --gold: #d97706;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --ok: #15803d;
+  --c1: #6b7280; --c2: #16a34a; --c3: #2563eb; --c4: #9333ea; --c5: #d97706;
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --card: var(--color-background-secondary, #1d222e);
+  --card2: var(--color-background-tertiary, #272e3d);
+  --text: var(--color-text-primary, #eef2f9);
+  --muted: var(--color-text-secondary, #9ea8ba);
+  --border: var(--color-border-primary, #30384b);
+  --gold: #f59e0b;
+  --gold-bg: rgba(245, 158, 11, 0.18);
+  --ok: #4ade80;
+  --c1: #9ca3af; --c2: #4ade80; --c3: #60a5fa; --c4: #c084fc; --c5: #fbbf24;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; }
+body { padding: 10px 12px; }
+.top { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.title { font-weight: 700; font-size: 14px; }
+.meta { font-size: 11px; color: var(--muted); }
+.spacer { flex: 1; }
+.notice { padding: 6px 9px; border-radius: 7px; background: var(--gold-bg); color: var(--gold); font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; }
+.head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.tier { padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--gold-bg); color: var(--gold); }
+.cname { font-weight: 700; font-size: 13px; }
+.btn { border: 1px solid var(--border); background: var(--card2); color: var(--text); border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.btn:hover:not(:disabled) { opacity: 0.88; }
+.btn.primary { background: var(--gold); border-color: var(--gold); color: #111; }
+.units { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.unit { padding: 2px 6px; border-radius: 5px; font-size: 11px; background: var(--card2); border-left: 3px solid var(--c1); }
+.unit.cost-1 { border-left-color: var(--c1); }
+.unit.cost-2 { border-left-color: var(--c2); }
+.unit.cost-3 { border-left-color: var(--c3); }
+.unit.cost-4 { border-left-color: var(--c4); }
+.unit.cost-5 { border-left-color: var(--c5); }
+.unit.carry { font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 11px; color: var(--muted); }
+.tag { padding: 1px 6px; border-radius: 4px; background: var(--card2); color: var(--text); font-size: 11px; }
+.toast { margin-top: 6px; font-size: 12px; color: var(--ok); font-weight: 600; }
+.ico { width: 12px; height: 12px; display: inline-block; }
+</style>
+</head>
+<body>
+<template id="tpl-bolt">
+  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+</template>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<div id="app"></div>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN = {};
+  try { EN = JSON.parse(document.getElementById("i18n-en").textContent || "{}"); } catch (_) {}
+  var lang = "zh";
+  function t(s) { return (lang === "en" && EN[s]) ? EN[s] : s; }
+
+  var nextId = 1, pending = {}, data = null, toast = "", busyId = "";
+  function send(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function notify(method, params) { send({ method: method, params: params || {} }); }
+  function req(method, params) {
+    var id = nextId++;
+    send({ id: id, method: method, params: params || {} });
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; });
+  }
+  function reportSize() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    if (h > 0) notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height: h });
+  }
+  function icon(id) {
+    var tpl = document.getElementById(id);
+    return tpl ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), props[k]);
+      else if (props[k] != null) n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function applyCtx(patch) {
+    if (!patch) return;
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme; html.style.colorScheme = patch.theme;
+    }
+    if (patch.locale) lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var k in vars) if (vars[k]) html.style.setProperty(k, vars[k]);
+  }
+  function applyToClient(c) {
+    if (busyId) return;
+    busyId = c.id || "x"; toast = ""; render();
+    req("tools/call", { name: "tft.plan_apply", arguments: { action: "apply", compId: c.id } }).then(function (r) {
+      busyId = "";
+      toast = (r && r.content && r.content[0] && r.content[0].text) || t("已更新小队规划器");
+      render();
+    }, function (e) {
+      busyId = ""; toast = String(e.message || e); render();
+    });
+  }
+  function copyCode(c) {
+    var code = c.teamCode || "";
+    if (code && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () {
+        toast = t("已复制官方阵容码") + "：" + code.slice(0, 14) + "…";
+        render();
+      }, function () {
+        req("tools/call", { name: "tft.plan_apply", arguments: { action: "encode", compId: c.id } }).then(function (r) {
+          toast = (r && r.content && r.content[0] && r.content[0].text) || t("已复制阵容码");
+          render();
+        });
+      });
+    } else {
+      req("tools/call", { name: "tft.plan_apply", arguments: { action: "encode", compId: c.id } }).then(function (r) {
+        toast = (r && r.content && r.content[0] && r.content[0].text) || t("已复制阵容码");
+        render();
+      });
+    }
+  }
+  function render() {
+    var root = document.getElementById("app");
+    root.textContent = "";
+    var d = data || {};
+    var comps = Array.isArray(d.comps) ? d.comps.slice(0, 4) : [];
+    root.appendChild(el("div", { class: "top" }, [
+      el("span", { class: "title", text: t("云顶阵容方案") }),
+      d.setId ? el("span", { class: "meta", text: d.setId + (d.patch ? " · " + d.patch : "") }) : null
+    ]));
+    if (d.applyResult && d.applyResult.message) {
+      root.appendChild(el("div", { class: "notice", text: d.applyResult.message }));
+    }
+    if (!comps.length) {
+      root.appendChild(el("div", { class: "meta", text: t("暂无可展示阵容") }));
+    } else {
+      root.appendChild(el("div", { class: "list" }, comps.map(function (c) {
+        return el("div", { class: "item" }, [
+          el("div", { class: "head" }, [
+            el("span", { class: "tier", text: c.tier || "S" }),
+            el("span", { class: "cname", text: c.name || "" }),
+            el("span", { class: "spacer" }),
+            el("button", { type: "button", class: "btn primary", disabled: busyId ? "disabled" : null, onclick: function () { applyToClient(c); } }, [icon("tpl-bolt"), document.createTextNode(t("写入小队规划器"))]),
+            el("button", { type: "button", class: "btn", text: t("复制阵容码"), onclick: function () { copyCode(c); } })
+          ]),
+          el("div", { class: "units" }, (c.units || []).map(function (u) {
+            var cost = Math.max(1, Math.min(5, Number(u.cost) || 1));
+            return el("span", { class: "unit cost-" + cost + (u.isCarry ? " carry" : ""), text: (u.isCarry ? "\u2605" : "") + (u.name || "") });
+          })),
+          el("div", { class: "row" }, [
+            c.carryItems && c.carryItems.length ? el("span", { class: "tag", text: t("主C神装：") + c.carryItems.slice(0, 3).join(" / ") }) : null,
+            c.priorityComponents && c.priorityComponents.length ? el("span", { text: t("优先散件：") + c.priorityComponents.slice(0, 4).join("、") }) : null
+          ])
+        ]);
+      })));
+    }
+    if (toast) root.appendChild(el("div", { class: "toast", text: toast }));
+    reportSize();
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id]; if (!p) return; delete pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message || "error")); else p.res(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-result") {
+      data = (m.params && (m.params.structuredContent || m.params.data)) || m.params || null;
+      render();
+    } else if (m.method === "ui/notifications/host-context-changed") { applyCtx(m.params); render(); }
+    else if (m.method === "ui/resource-teardown" || m.method === "ping") { if (m.id !== undefined) send({ id: m.id, result: {} }); }
+  });
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  if (window.parent === window) { render(); return; }
+  req("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-tft-card-comp", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (init) {
+    applyCtx(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    render();
+  });
+})();
+</script>
+</body>
+</html>

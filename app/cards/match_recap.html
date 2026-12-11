@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>云顶对局复盘与战绩</title>
+<style>
+:root {
+  --bg: transparent;
+  --card: var(--color-background-secondary, #f4f6fa);
+  --card2: var(--color-background-tertiary, #e8ecf4);
+  --text: var(--color-text-primary, #141821);
+  --muted: var(--color-text-secondary, #5c6474);
+  --border: var(--color-border-primary, #dfe3ec);
+  --gold: #d97706;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --ok: #15803d;
+  --ok-bg: rgba(21, 128, 61, 0.12);
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --card: var(--color-background-secondary, #1d222e);
+  --card2: var(--color-background-tertiary, #272e3d);
+  --text: var(--color-text-primary, #eef2f9);
+  --muted: var(--color-text-secondary, #9ea8ba);
+  --border: var(--color-border-primary, #30384b);
+  --gold: #f59e0b;
+  --gold-bg: rgba(245, 158, 11, 0.18);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.14);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; }
+body { padding: 10px 12px; }
+.head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.title { font-weight: 700; font-size: 14px; }
+.meta { font-size: 11px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
+.stat-k { font-size: 10px; color: var(--muted); }
+.stat-v { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+.place { width: 32px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.place.p1 { background: var(--gold-bg); color: var(--gold); }
+.place.top4 { background: var(--ok-bg); color: var(--ok); }
+.place.bot4 { background: var(--card2); color: var(--muted); }
+.info { min-width: 0; flex: 1; }
+.line1 { font-size: 12px; font-weight: 600; }
+.line2 { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<div id="app"></div>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN = {};
+  try { EN = JSON.parse(document.getElementById("i18n-en").textContent || "{}"); } catch (_) {}
+  var lang = "zh";
+  function t(s) { return (lang === "en" && EN[s]) ? EN[s] : s; }
+
+  var nextId = 1, pending = {}, data = null;
+  function send(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function notify(method, params) { send({ method: method, params: params || {} }); }
+  function req(method, params) {
+    var id = nextId++;
+    send({ id: id, method: method, params: params || {} });
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; });
+  }
+  function reportSize() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    if (h > 0) notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height: h });
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (props[k] != null) n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function applyCtx(patch) {
+    if (!patch) return;
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme; html.style.colorScheme = patch.theme;
+    }
+    if (patch.locale) lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var k in vars) if (vars[k]) html.style.setProperty(k, vars[k]);
+  }
+  function render() {
+    var root = document.getElementById("app");
+    root.textContent = "";
+    var d = data || {};
+    var sum = d.summary || {};
+    var matches = Array.isArray(d.matches) ? d.matches.slice(0, 6) : [];
+    if (!matches.length && d.latest) matches = [d.latest];
+
+    root.appendChild(el("div", { class: "head" }, [
+      el("span", { class: "title", text: t("云顶战绩复盘") }),
+      d.today && d.today.games ? el("span", { class: "meta", text: t("今日 ") + d.today.games + t("局 · 前四 ") + d.today.top4 }) : null
+    ]));
+
+    if (sum.games > 0) {
+      root.appendChild(el("div", { class: "stats" }, [
+        el("div", { class: "stat" }, [el("div", { class: "stat-k", text: t("场次") }), el("div", { class: "stat-v", text: String(sum.games) })]),
+        el("div", { class: "stat" }, [el("div", { class: "stat-k", text: t("前四率") }), el("div", { class: "stat-v", text: Number(sum.top4Rate || 0).toFixed(1) + "%" })]),
+        el("div", { class: "stat" }, [el("div", { class: "stat-k", text: t("登顶率") }), el("div", { class: "stat-v", text: Number(sum.winRate || 0).toFixed(1) + "%" })]),
+        el("div", { class: "stat" }, [el("div", { class: "stat-k", text: t("场均名次") }), el("div", { class: "stat-v", text: "#" + Number(sum.avgPlacement || 0).toFixed(2) })])
+      ]));
+    }
+
+    if (!matches.length) {
+      root.appendChild(el("div", { class: "meta", text: d.error || t("暂无云顶对局记录") }));
+    } else {
+      root.appendChild(el("div", { class: "rows" }, matches.map(function (m) {
+        var p = Number(m.placement) || 0;
+        var cls = p === 1 ? "p1" : (p >= 2 && p <= 4 ? "top4" : "bot4");
+        var mins = Math.round((Number(m.durationSeconds) || 0) / 60);
+        return el("div", { class: "row" }, [
+          el("span", { class: "place " + cls, text: p ? ("#" + p) : "-" }),
+          el("div", { class: "info" }, [
+            el("div", { class: "line1", text: (m.queueName || t("云顶之弈")) + " · " + (m.level || 0) + t("级") + (mins ? (" · " + mins + t("分钟")) : "") }),
+            el("div", { class: "line2", text: (m.traits || []).join(" · ") || (m.units || []).slice(0, 6).join(" / ") || t("已结算") })
+          ])
+        ]);
+      })));
+    }
+    reportSize();
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id]; if (!p) return; delete pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message || "error")); else p.res(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-result") {
+      data = (m.params && (m.params.structuredContent || m.params.data)) || m.params || null;
+      render();
+    } else if (m.method === "ui/notifications/host-context-changed") { applyCtx(m.params); render(); }
+    else if (m.method === "ui/resource-teardown" || m.method === "ping") { if (m.id !== undefined) send({ id: m.id, result: {} }); }
+  });
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  if (window.parent === window) { render(); return; }
+  req("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-tft-card-match", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (init) {
+    applyCtx(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    render();
+  });
+})();
+</script>
+</body>
+</html>

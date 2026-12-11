@@ -1,0 +1,20 @@
+{
+  "name": "@kotone-plugins/tft",
+  "version": "0.1.0",
+  "description": "云顶之弈桌面副驾：动态换季官方资料库、主流阵容与一键写入游戏小队规划器、散件合成反查、强化符文分析与本机客户端云顶战绩复盘",
+  "license": "MIT",
+  "kotone": {
+    "id": "tft",
+    "command": "kotone-plugin-tft.exe",
+    "args": []
+  },
+  "files": [
+    "plugin.toml",
+    "README.md",
+    "messages",
+    "skills",
+    "automations",
+    "app",
+    "kotone-plugin-tft.exe"
+  ]
+}

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>装备配方与散件合装</title>
+<style>
+:root {
+  --bg: transparent;
+  --card: var(--color-background-secondary, #f4f6fa);
+  --card2: var(--color-background-tertiary, #e8ecf4);
+  --text: var(--color-text-primary, #141821);
+  --muted: var(--color-text-secondary, #5c6474);
+  --border: var(--color-border-primary, #dfe3ec);
+  --gold: #d97706;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --ok: #15803d;
+  --ok-bg: rgba(21, 128, 61, 0.12);
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --card: var(--color-background-secondary, #1d222e);
+  --card2: var(--color-background-tertiary, #272e3d);
+  --text: var(--color-text-primary, #eef2f9);
+  --muted: var(--color-text-secondary, #9ea8ba);
+  --border: var(--color-border-primary, #30384b);
+  --gold: #f59e0b;
+  --gold-bg: rgba(245, 158, 11, 0.18);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.14);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; }
+body { padding: 10px 12px; }
+.head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.title { font-weight: 700; font-size: 14px; }
+.meta { font-size: 11px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.chip { padding: 2px 7px; border-radius: 6px; font-size: 11px; background: var(--card2); color: var(--text); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 7px; }
+.tile { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; }
+.tile.fit { border-color: var(--gold); }
+.iname { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+.badge { padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 700; background: var(--gold-bg); color: var(--gold); }
+.formula { font-size: 11px; color: var(--ok); margin: 3px 0; font-weight: 600; }
+.desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.combos { margin-top: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+.combo-row { font-size: 12px; padding: 2px 0; }
+</style>
+</head>
+<body>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<div id="app"></div>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN = {};
+  try { EN = JSON.parse(document.getElementById("i18n-en").textContent || "{}"); } catch (_) {}
+  var lang = "zh";
+  function t(s) { return (lang === "en" && EN[s]) ? EN[s] : s; }
+
+  var nextId = 1, pending = {}, data = null;
+  function send(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function notify(method, params) { send({ method: method, params: params || {} }); }
+  function req(method, params) {
+    var id = nextId++;
+    send({ id: id, method: method, params: params || {} });
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; });
+  }
+  function reportSize() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    if (h > 0) notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height: h });
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (props[k] != null) n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function applyCtx(patch) {
+    if (!patch) return;
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme; html.style.colorScheme = patch.theme;
+    }
+    if (patch.locale) lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var k in vars) if (vars[k]) html.style.setProperty(k, vars[k]);
+  }
+  function render() {
+    var root = document.getElementById("app");
+    root.textContent = "";
+    var d = data || {};
+    if (d.mode === "components") {
+      root.appendChild(el("div", { class: "head" }, [
+        el("span", { class: "title", text: t("散件可合成推荐") }),
+        d.targetCompName ? el("span", { class: "meta", text: t("契合目标：") + d.targetCompName }) : null
+      ]));
+      root.appendChild(el("div", { class: "chips" }, (d.components || []).map(function (c) {
+        return el("span", { class: "chip", text: c });
+      })));
+      var list = Array.isArray(d.craftable) ? d.craftable.slice(0, 6) : [];
+      root.appendChild(el("div", { class: "grid" }, list.map(function (it) {
+        return el("div", { class: "tile" + (it.fitsTarget ? " fit" : "") }, [
+          el("div", { class: "iname" }, [
+            document.createTextNode(it.name || ""),
+            it.fitsTarget ? el("span", { class: "badge", text: t("主C契合") }) : null
+          ]),
+          el("div", { class: "formula", text: (it.formula || []).join(" + ") }),
+          el("div", { class: "desc", text: (it.effect || "").slice(0, 66) })
+        ]);
+      })));
+      if (Array.isArray(d.combos) && d.combos.length) {
+        root.appendChild(el("div", { class: "combos" }, [
+          el("div", { class: "meta", text: t("多件同时合装组合") })
+        ].concat(d.combos.slice(0, 3).map(function (cb) {
+          return el("div", { class: "combo-row", text: (cb.items || []).join(" + ") });
+        }))));
+      }
+    } else if (d.item) {
+      var it = d.item;
+      root.appendChild(el("div", { class: "head" }, [
+        el("span", { class: "title", text: it.name || t("装备详情") }),
+        it.formula && it.formula.length ? el("span", { class: "formula", text: it.formula.join(" + ") }) : null
+      ]));
+      root.appendChild(el("div", { class: "tile" }, [
+        el("div", { class: "desc", text: it.effect || "" }),
+        it.usedBy && it.usedBy.length ? el("div", { class: "meta", text: t("适配阵容：") + it.usedBy.join(" / ") }) : null
+      ]));
+      if (Array.isArray(d.buildsInto) && d.buildsInto.length) {
+        root.appendChild(el("div", { class: "grid" }, d.buildsInto.slice(0, 6).map(function (b) {
+          return el("div", { class: "tile" }, [
+            el("div", { class: "iname", text: b.name || "" }),
+            el("div", { class: "formula", text: (b.formula || []).join(" + ") })
+          ]);
+        })));
+      }
+    } else {
+      root.appendChild(el("div", { class: "meta", text: t("暂无装备数据") }));
+    }
+    reportSize();
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id]; if (!p) return; delete pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message || "error")); else p.res(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-result") {
+      data = (m.params && (m.params.structuredContent || m.params.data)) || m.params || null;
+      render();
+    } else if (m.method === "ui/notifications/host-context-changed") { applyCtx(m.params); render(); }
+    else if (m.method === "ui/resource-teardown" || m.method === "ping") { if (m.id !== undefined) send({ id: m.id, result: {} }); }
+  });
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  if (window.parent === window) { render(); return; }
+  req("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-tft-card-item", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (init) {
+    applyCtx(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    render();
+  });
+})();
+</script>
+</body>
+</html>

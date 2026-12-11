@@ -1,0 +1,7 @@
+/target
+*.zip
+*.sha256
+*.tgz
+*.exe
+.DS_Store
+Thumbs.db

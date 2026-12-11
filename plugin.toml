@@ -1,0 +1,251 @@
+manifest_version = 2
+kotone = ">=0.2"
+bridge_api = 1
+id = "tft"
+name = "云顶之弈"
+version = "0.1.0"
+description = "纯用户态云顶之弈桌面副驾：动态同步当前赛季官方棋子/装备/羁绊/强化符文与主流阵容，一键直写游戏小队规划器并高亮商店目标牌，支持散件合装反查、强化符文契合分析与近期云顶战绩复盘"
+activation = "always"
+games = ["lol"]
+uses = ["game-library"]
+redact = ["token", "remoting_auth_token", "authorization"]
+
+[[tools]]
+name = "tft.comps"
+title = "查当前赛季主流阵容"
+description = "按阵容名、核心弈子、羁绊、手上散件或节奏（低费追三 / 速八 / 速九）检索当前赛季主流阵容，返回主C三件套、优先散件、羁绊构成、节奏提示与官方小队规划器阵容码。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+result_card = "ui://tft/cards/comp"
+input_schema = { type = "object", additionalProperties = false, properties = { query = { type = "string", maxLength = 60, description = "按阵容名称或关键词搜索（如“九五”“法系”“爵士”）" }, champion = { type = "string", maxLength = 40, description = "按核心弈子筛选（支持中文名、英文名或外号）" }, trait = { type = "string", maxLength = 40, description = "按羁绊筛选（如“法师”“护卫”）" }, components = { type = "array", maxItems = 8, items = { type = "string", maxLength = 30 }, description = "按当前手上的散件筛选契合度最高的阵容（如 [\"大棒\", \"眼泪\", \"反曲弓\"]）" }, tempo = { type = "string", enum = ["all", "reroll", "fast8", "fast9"], description = "按节奏筛选：all 全部（默认）、reroll 赌狗/低费追三、fast8 常规速八、fast9 运营速九" }, limit = { type = "integer", minimum = 1, maximum = 20, description = "最多返回几套阵容（默认 6）" }, forceRefresh = { type = "boolean", description = "是否跳过本地磁盘缓存强制检查最新赛季资料（默认 false）" } } }
+
+[[tools]]
+name = "tft.item"
+title = "查装备配方与散件合装"
+description = "查询单件装备的合成配方、属性效果与适配弈子；或传入当前手里的 2 到 8 个散件，自动反查全部高优先级可合成成装与成对组合方案，支持结合当前目标阵容排序。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+result_card = "ui://tft/cards/item"
+input_schema = { type = "object", additionalProperties = false, properties = { query = { type = "string", maxLength = 40, description = "查询单件装备名称或外号（如“羊刀”“青龙刀”“法爆”“板甲”“大棒”）" }, components = { type = "array", minItems = 2, maxItems = 8, items = { type = "string", maxLength = 30 }, description = "传入当前手上的 2 到 8 个散件，反查全部可合成成装与优先组合（如 [\"大剑\", \"反曲弓\", \"大棒\", \"腰带\"]）" }, comp = { type = "string", maxLength = 60, description = "可选：当前目标阵容名或编号，用于优先标出与目标阵容契合的成装" }, limit = { type = "integer", minimum = 1, maximum = 20, description = "最多返回几条装备或组合建议（默认 10）" } } }
+
+[[tools]]
+name = "tft.augment"
+title = "分析强化符文选择"
+description = "传入当前海克斯三选一的 1 到 3 个强化符文名称（支持模糊纠偏），结合可选的目标阵容返回每个符文的品质（银/金/棱彩）、效果摘要、梯队参考（遵守官方政策不裸露胜率数字）与阵容契合度评估。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+result_card = "ui://tft/cards/augment"
+input_schema = { type = "object", additionalProperties = false, required = ["augments"], properties = { augments = { type = "array", minItems = 1, maxItems = 3, items = { type = "string", maxLength = 60 }, description = "1 到 3 个强化符文名称（按游戏画面从左到右的顺序传入，支持简写和模糊纠偏）" }, comp = { type = "string", maxLength = 60, description = "可选：当前锁定或准备玩的目标阵容名称或编号，用于计算阵容契合度" }, stage = { type = "string", maxLength = 12, description = "可选：当前强化符文阶段（如 2-1、3-2、4-2）" } } }
+
+[[tools]]
+name = "tft.champion"
+title = "查当前赛季弈子"
+description = "查询当前赛季单个弈子的费用、所属羁绊、定位、技能详情、推荐三件套以及包含该弈子的主流阵容。支持中文名、英文名及常见英雄外号。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["query"], properties = { query = { type = "string", minLength = 1, maxLength = 40, description = "弈子中文名、英文名或外号（如“阿狸”“狐狸”“泽丽”）" } } }
+
+[[tools]]
+name = "tft.trait"
+title = "查当前赛季羁绊"
+description = "查询当前赛季某个羁绊的分段人数门槛、各级效果说明、全部所属弈子列表，以及对应转职纹章的散件合成路线。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+input_schema = { type = "object", additionalProperties = false, required = ["query"], properties = { query = { type = "string", minLength = 1, maxLength = 40, description = "羁绊名称或简称（如“法师”“护卫”“爵士”）" } } }
+
+[[tools]]
+name = "tft.plan_apply"
+title = "写入游戏小队规划器"
+description = "将目标阵容一键写入本机英雄联盟客户端的云顶之弈「小队规划器」（瞬间点亮局内商店目标弈子高亮），同时生成官方十六进制阵容码并更新当前锁定阵容状态。客户端未打开或「写入小队规划器」开关关闭时，自动退回为生成并复制官方阵容码。也支持仅编码阵容码（encode）、仅锁定为目标阵容（pin）或清空锁定（clear）。"
+effect = "game"
+visible_to = ["companion", "automation", "external", "page"]
+result_card = "ui://tft/cards/comp"
+input_schema = { type = "object", additionalProperties = false, required = ["action"], properties = { action = { type = "string", enum = ["apply", "encode", "pin", "clear"], description = "apply 写入小队规划器（不可用时自动退回复制阵容码）、encode 仅生成并复制官方阵容码、pin 仅锁定当前目标阵容不改客户端、clear 清空当前锁定目标" }, compId = { type = "string", maxLength = 64, description = "来自 tft.comps 的阵容编号" }, query = { type = "string", maxLength = 60, description = "按阵容名模糊匹配目标阵容" }, teamCode = { type = "string", maxLength = 96, description = "直接导入的官方十六进制阵容码（支持 01 / 02 版本头）" }, champions = { type = "array", maxItems = 10, items = { type = "string", maxLength = 40 }, description = "自定义最多 10 名弈子名称，动态编码并写入小队规划器" }, title = { type = "string", maxLength = 40, description = "可选：自定义小队名称" } } }
+
+[[tools]]
+name = "tft.matches"
+title = "查近期云顶战绩"
+description = "只读本机英雄联盟客户端的云顶之弈对局记录，返回近期对局名次、前四率、登顶率、场均名次、今日吃分统计以及每局羁绊、弈子与强化符文详情。"
+effect = "read"
+visible_to = ["companion", "automation", "external", "page"]
+result_card = "ui://tft/cards/match_recap"
+input_schema = { type = "object", additionalProperties = false, properties = { limit = { type = "integer", minimum = 1, maximum = 20, description = "返回最近几局云顶记录（默认 10）" } } }
+
+[[tools]]
+name = "tft.overview"
+title = "读取云顶面板总览"
+description = "供插件首页与左侧栏迷你条一次性拉取当前赛季版本、本机客户端连接状态、当前锁定阵容、今日战绩统计、热门阵容速查表、近期战绩与数据源开关状态。"
+effect = "read"
+visible_to = ["page"]
+input_schema = { type = "object", additionalProperties = false, properties = { forceRefresh = { type = "boolean", description = "是否强制刷新赛季资料缓存（默认 false）" } } }
+
+[[events]]
+name = "tft.ready_check"
+label = "云顶之弈排到对局"
+needs = ["lcu_read"]
+schema = { type = "object", properties = { queueId = { type = "integer", description = "云顶之弈队列编号（如 1090 匹配、1100 排位、1130 狂暴、1160 双人）" }, queueName = { type = "string", description = "队列中文名" }, timer = { type = "number", description = "当前确认倒计时秒数" } }, required = ["queueId", "queueName", "timer"] }
+
+[[events]]
+name = "tft.match_started"
+label = "云顶之弈对局开始"
+needs = ["lcu_read"]
+starts_match = true
+schema = { type = "object", properties = { gameId = { type = "integer", description = "本局对局编号（未获取时为 0）" }, queueId = { type = "integer", description = "云顶之弈队列编号" }, queueName = { type = "string", description = "队列中文名" }, setId = { type = "string", description = "当前赛季标识（如 TFTSet19）" }, patch = { type = "string", description = "当前游戏版本号" } }, required = ["gameId", "queueId", "queueName", "setId", "patch"] }
+
+[[events]]
+name = "tft.match_ended"
+label = "云顶之弈对局结算"
+needs = ["lcu_read"]
+schema = { type = "object", properties = { gameId = { type = "integer", description = "本局对局编号" }, queueId = { type = "integer", description = "云顶之弈队列编号" }, queueName = { type = "string", description = "队列中文名" }, placement = { type = "integer", description = "最终名次（1 到 8，0 表示暂未拉到确切名次）" }, top4 = { type = "boolean", description = "是否前四吃分" }, win = { type = "boolean", description = "是否第 1 名登顶" }, level = { type = "integer", description = "结算时人口等级" }, durationSeconds = { type = "integer", description = "本局持续时长（秒）" }, traits = { type = "array", description = "结算时激活的主要羁绊列表", items = { type = "string" } }, units = { type = "array", description = "结算时场上弈子名称列表", items = { type = "string" } }, augments = { type = "array", description = "本局选择的强化符文列表", items = { type = "string" } }, targetCompName = { type = "string", description = "本局曾锁定的目标阵容名称（未锁定时为空）" }, todayGames = { type = "integer", description = "今日累计云顶局数" }, todayTop4 = { type = "integer", description = "今日前四吃分局数" }, todayWins = { type = "integer", description = "今日登顶吃鸡局数" }, todayAvgPlacement = { type = "number", description = "今日场均名次" }, todayStreak = { type = "integer", description = "今日连吃分（正数）或连老五以下（负数）场次" } }, required = ["gameId", "queueId", "queueName", "placement", "top4", "win", "level", "durationSeconds", "traits", "units", "augments", "targetCompName", "todayGames", "todayTop4", "todayWins", "todayAvgPlacement", "todayStreak"] }
+
+[[events]]
+name = "tft.plan_applied"
+label = "小队规划器已更新"
+schema = { type = "object", properties = { action = { type = "string", description = "执行动作：apply / encode / pin / clear" }, mode = { type = "string", description = "实际生效方式：lcu（直写客户端）/ clipboard（阵容码已复制）/ pin（仅锁定）/ clear（已清空）" }, compId = { type = "string", description = "阵容编号" }, compName = { type = "string", description = "阵容显示名称" }, teamCode = { type = "string", description = "官方十六进制阵容码" }, champions = { type = "array", description = "小队包含的弈子名称列表", items = { type = "string" } }, priorityComponents = { type = "array", description = "优先抢拿的散件列表", items = { type = "string" } }, writtenToClient = { type = "boolean", description = "是否已成功写入客户端小队规划器" }, copiedToClipboard = { type = "boolean", description = "是否已将官方阵容码复制到剪贴板" } }, required = ["action", "mode", "compId", "compName", "teamCode", "champions", "priorityComponents", "writtenToClient", "copiedToClipboard"] }
+
+[[events]]
+name = "tft.set_updated"
+label = "云顶赛季资料已刷新"
+needs = ["meta_data"]
+schema = { type = "object", properties = { setId = { type = "string", description = "最新赛季标识" }, season = { type = "string", description = "国服赛季标记（如 2026.S19）" }, patch = { type = "string", description = "最新版本号" }, previousSetId = { type = "string", description = "上一次缓存的赛季标识" }, previousPatch = { type = "string", description = "上一次缓存的版本号" }, source = { type = "string", description = "生效数据来源：tencent / cdragon / cache" }, championCount = { type = "integer", description = "当前赛季弈子总数" }, compCount = { type = "integer", description = "当前赛季收录主流阵容数" } }, required = ["setId", "season", "patch", "previousSetId", "previousPatch", "source", "championCount", "compCount"] }
+
+[state]
+schema = { type = "object", properties = { connected = { type = "boolean", description = "本机英雄联盟客户端 LCU 是否已连通" }, phase = { type = "string", description = "客户端当前游戏流程阶段（None / Lobby / Matchmaking / ReadyCheck / InProgress / WaitingForStats / EndOfGame 等）" }, inTftMatch = { type = "boolean", description = "当前是否处于云顶之弈对局中" }, queueId = { type = "integer", description = "当前云顶队列编号（非云顶时为 0）" }, queueName = { type = "string", description = "当前云顶队列中文名" }, setId = { type = "string", description = "当前动态同步的云顶赛季标识" }, patch = { type = "string", description = "当前动态同步的游戏版本号" }, targetComp = { type = ["object", "null"], description = "当前锁定的目标阵容与优先散件（未锁定时为 null）", properties = { compId = { type = "string", description = "阵容编号" }, name = { type = "string", description = "阵容名称" }, teamCode = { type = "string", description = "官方阵容码" }, champions = { type = "array", description = "核心与完整弈子列表", items = { type = "string" } }, priorityComponents = { type = "array", description = "优先散件列表", items = { type = "string" } }, writtenToClient = { type = "boolean", description = "是否已写入客户端小队规划器" }, updatedAt = { type = "string", description = "最近锁定时间（RFC3339）" } } }, today = { type = "object", description = "今日云顶之弈吃分统计", properties = { games = { type = "integer", description = "今日已结算局数" }, top4 = { type = "integer", description = "今日前四吃分局数" }, wins = { type = "integer", description = "今日登顶吃鸡局数" }, avgPlacement = { type = "number", description = "今日场均名次" }, streak = { type = "integer", description = "当前连吃分（正数）或连老五以下（负数）" } } } } }
+
+[[pages]]
+uri = "ui://tft/home"
+title = "云顶之弈"
+
+[sidebar]
+uri = "ui://tft/mini"
+
+[[cards]]
+uri = "ui://tft/cards/comp"
+title = "云顶阵容方案"
+description = "展示当前赛季主流阵容的费用色块棋子、核心羁绊、优先散件与节奏建议，右上角可直接一键写入游戏小队规划器或复制官方阵容码。"
+
+[[cards]]
+uri = "ui://tft/cards/item"
+title = "装备配方与散件合装"
+description = "展示单件装备合成路线与属性，或根据手里散件列出全部可合成高优先级成装组合。"
+
+[[cards]]
+uri = "ui://tft/cards/augment"
+title = "强化符文三选一分析"
+description = "按游戏画面左/中/右三列对齐展示当前强化符文的银/金/棱彩品质、梯队参考、效果摘要与目标阵容契合度。"
+
+[[cards]]
+uri = "ui://tft/cards/match_recap"
+title = "云顶对局复盘与战绩"
+description = "展示最近云顶之弈结算名次、前四率、登顶率、场均名次以及每局成型羁绊与阵容明细。"
+
+[[resources]]
+kind = "screen_region"
+id = "shop"
+label = "底部商店与备战席"
+description = "弹幕和标注避开云顶底部商店、经验升级、刷新按钮与备战席区域"
+game = "lol"
+space = "game"
+rect = [0.16, 0.80, 0.84, 1.0]
+
+[[resources]]
+kind = "screen_region"
+id = "scoreboard"
+label = "右侧玩家血条栏"
+description = "弹幕和标注避开云顶右侧 8 名玩家血量与头像栏"
+game = "lol"
+space = "game"
+rect = [0.88, 0.14, 1.0, 0.80]
+
+[[resources]]
+kind = "screen_region"
+id = "traits"
+label = "左侧羁绊栏"
+description = "弹幕和标注避开云顶左侧羁绊激活进度栏"
+game = "lol"
+space = "game"
+rect = [0.0, 0.16, 0.14, 0.78]
+
+[settings]
+version = 1
+
+[[settings.groups]]
+id = "catalog"
+label = "赛季资料同步"
+
+[[settings.groups]]
+id = "planner"
+label = "小队规划器与阵容码"
+
+[[settings.fields]]
+id = "cache_ttl_hours"
+type = "number"
+label = "赛季资料缓存时长（小时）"
+description = "本地磁盘缓存的有效时长（1 到 24 小时，默认 6 小时）；到期后按 ETag 自动增量检查更新"
+group = "catalog"
+default = 6
+min = 1
+max = 24
+tags = ["缓存", "刷新", "赛季"]
+
+[[settings.fields]]
+id = "preferred_source"
+type = "enum"
+label = "资料主数据源"
+description = "auto 优先腾讯国服官方静态源并由 CommunityDragon 补齐阵容码映射；tencent 仅国服优先；cdragon 优先 CommunityDragon 全球静态源"
+group = "catalog"
+options = ["auto", "tencent", "cdragon"]
+default = "auto"
+tags = ["数据源", "国服", "换季"]
+
+[[settings.fields]]
+id = "auto_copy_team_code"
+type = "boolean"
+label = "写入小队规划器时同步复制阵容码"
+description = "开启后，每次执行写入小队规划器也会把官方十六进制阵容码写入剪贴板，方便随时分享或兜底粘贴"
+group = "planner"
+default = true
+tags = ["阵容码", "剪贴板", "小队规划器"]
+
+[[settings.fields]]
+id = "custom_cdn_base"
+type = "string"
+label = "自定义静态资料镜像地址（选填）"
+description = "留空使用官方静态地址；填写 HTTPS 地址后用于替换默认腾讯静态资料根路径"
+group = "catalog"
+default = ""
+common = false
+tags = ["自定义", "数据源"]
+
+[[sources]]
+id = "meta_data"
+name = "动态赛季资料库"
+description = "按 6 小时缓存周期与 ETag 自动同步腾讯官方云顶静态资料（棋子、装备、强化符文、羁绊、主流阵容）与 CommunityDragon 小队规划器映射表，换季无需更新插件"
+enabled_by_default = true
+risk = "仅发起只读 HTTPS 请求获取官方公开静态资源，不爬取第三方付费统计站，也不读取游戏内存。"
+
+[[sources]]
+id = "lcu_read"
+name = "本机客户端只读状态与战绩"
+description = "仅通过本机 127.0.0.1 监听英雄联盟客户端的云顶队列状态、对局开始与结算名次，并读取你的近期云顶战绩；不做自动接受对局"
+enabled_by_default = true
+risk = "仅读取 LeagueClientUx.exe 命令行端口并只读访问本机 127.0.0.1 客户端接口，不读取游戏内存、不注入、不模拟键鼠。连接口令仅保留在内存中，绝不写入日志或诊断包。"
+
+[[sources]]
+id = "team_planner"
+name = "写入游戏小队规划器"
+description = "调用本机客户端的云顶之弈小队规划器接口，把选定阵容直接导入局内小队规划器并瞬间点亮商店目标棋子高亮；关闭后仍会自动生成并复制官方阵容码供你手动粘贴"
+enabled_by_default = true
+risk = "会向本机 127.0.0.1 客户端的 /lol-tft-team-planner/v1/ 接口发起写入请求以同步小队名单。虽属客户端自带规划器功能且不碰对局内存与键鼠，但仍属于调用非公开本机客户端写接口；如担心风险可随时关闭此开关，插件会平滑退回为生成并复制官方阵容码。"
+
+[declares]
+network = ["game.gtimg.cn", "raw.communitydragon.org"]
+
+[[notices]]
+id = "safety-and-sources"
+title = "纯用户态安全红线与官方数据源说明"
+body = "本插件严格采用 MIT 许可洁净室独立编写，100% 纯用户态运行：严禁读取游戏内存、严禁进程注入、严禁模拟键鼠操作，也不内置后台截屏或文字识别循环。赛季棋子、装备、羁绊、强化符文与主流阵容全部动态拉取自腾讯官方云顶静态资料与 CommunityDragon 公开资源，不硬编码特定赛季；强化符文分析遵守官方开发者政策，仅提供梯队参考与阵容契合度说明，不展示胜率数字。"
+links = ["https://raw.communitydragon.org/"]
+
+[i18n]
+default = "zh-CN"

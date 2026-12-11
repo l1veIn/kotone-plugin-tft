@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>云顶之弈</title>
+<style>
+:root {
+  --bg: var(--color-background-primary, #f7f8fb);
+  --card: var(--color-background-secondary, #ffffff);
+  --card2: var(--color-background-tertiary, #eef1f6);
+  --text: var(--color-text-primary, #141821);
+  --muted: var(--color-text-secondary, #5c6474);
+  --border: var(--color-border-primary, #dfe3ec);
+  --gold: #d97706;
+  --gold-bg: rgba(217, 119, 6, 0.14);
+  --ok: #15803d;
+  --ok-bg: rgba(21, 128, 61, 0.12);
+  --danger: #dc2626;
+  --c1: #6b7280; --c2: #16a34a; --c3: #2563eb; --c4: #9333ea; --c5: #d97706;
+  --font: var(--font-sans, system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: var(--color-background-primary, #12151d);
+  --card: var(--color-background-secondary, #1a1f2b);
+  --card2: var(--color-background-tertiary, #232a3a);
+  --text: var(--color-text-primary, #eef2f9);
+  --muted: var(--color-text-secondary, #98a2b5);
+  --border: var(--color-border-primary, #2c3547);
+  --gold: #f59e0b;
+  --gold-bg: rgba(245, 158, 11, 0.18);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.14);
+  --danger: #f87171;
+  --c1: #9ca3af; --c2: #4ade80; --c3: #60a5fa; --c4: #c084fc; --c5: #fbbf24;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px 16px 20px; background: var(--bg); color: var(--text); font: 13px/1.5 var(--font); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 16px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+.pill.ok { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+.pill.gold { color: var(--gold); background: var(--gold-bg); border-color: transparent; font-weight: 600; }
+.spacer { flex: 1; }
+.btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.btn:hover:not(:disabled) { background: var(--card2); }
+.btn.primary { background: var(--gold); border-color: var(--gold); color: #111; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { opacity: 0.9; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.banner { background: var(--card); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.kpi-label { font-size: 11px; color: var(--muted); }
+.kpi-val { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.tabs { display: inline-flex; gap: 4px; background: var(--card2); padding: 3px; border-radius: 8px; }
+.tab { border: none; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 500; }
+.tab.active { background: var(--card); color: var(--text); font-weight: 600; }
+.search { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 5px 10px; font-size: 12px; min-width: 180px; }
+.sec-title { font-size: 14px; font-weight: 700; margin: 14px 0 8px; display: flex; align-items: center; gap: 6px; }
+.comp-list { display: flex; flex-direction: column; gap: 8px; }
+.comp-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.comp-card.pinned { border-color: var(--gold); }
+.comp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.tier { padding: 1px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--gold-bg); color: var(--gold); }
+.comp-name { font-weight: 700; font-size: 14px; }
+.meta { font-size: 11px; color: var(--muted); }
+.units { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.unit { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 6px; font-size: 12px; background: var(--card2); border-left: 3px solid var(--c1); }
+.unit.cost-1 { border-left-color: var(--c1); }
+.unit.cost-2 { border-left-color: var(--c2); }
+.unit.cost-3 { border-left-color: var(--c3); }
+.unit.cost-4 { border-left-color: var(--c4); }
+.unit.cost-5 { border-left-color: var(--c5); }
+.unit.carry { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.chip { font-size: 11px; padding: 2px 6px; border-radius: 5px; background: var(--card2); color: var(--muted); }
+.match-list { display: flex; flex-direction: column; gap: 6px; }
+.match-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
+.place { width: 34px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.place.p1 { background: var(--gold-bg); color: var(--gold); }
+.place.top4 { background: var(--ok-bg); color: var(--ok); }
+.place.bot4 { background: var(--card2); color: var(--muted); }
+.toast { margin: 8px 0; padding: 7px 10px; border-radius: 8px; background: var(--gold-bg); color: var(--gold); font-size: 12px; font-weight: 500; }
+.empty { color: var(--muted); font-size: 12px; padding: 10px 0; }
+.ico { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<template id="tpl-hex">
+  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/></svg>
+</template>
+<template id="tpl-send">
+  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+</template>
+<script id="i18n-en" type="application/json">{{EN_MESSAGES}}</script>
+<div id="app"></div>
+<script>
+"use strict";
+(function () {
+  var VERSION = "{{VERSION}}";
+  var PROTOCOL = "2026-01-26";
+  var EN = {};
+  try { EN = JSON.parse(document.getElementById("i18n-en").textContent || "{}"); } catch (_) {}
+  var lang = "zh";
+  function t(s) { return (lang === "en" && EN[s]) ? EN[s] : s; }
+
+  var nextId = 1, pending = {}, state = null, busy = false, toast = "";
+  var tempoFilter = "all", queryText = "";
+
+  function send(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function req(method, params) {
+    var id = nextId++;
+    send({ id: id, method: method, params: params || {} });
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; });
+  }
+  function notify(method, params) { send({ method: method, params: params || {} }); }
+  function reportSize() {
+    var h = Math.ceil(document.body.getBoundingClientRect().height);
+    notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height: h });
+  }
+  function icon(id) {
+    var tpl = document.getElementById(id);
+    return tpl ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (k === "value") n.value = props[k];
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), props[k]);
+      else if (props[k] != null) n.setAttribute(k, props[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function applyCtx(patch) {
+    if (!patch) return;
+    var html = document.documentElement;
+    if (patch.theme === "dark" || patch.theme === "light") {
+      html.dataset.theme = patch.theme; html.style.colorScheme = patch.theme;
+    }
+    if (patch.locale) lang = /^en\b/i.test(patch.locale) ? "en" : "zh";
+    var vars = patch.styles && patch.styles.variables;
+    if (vars) for (var vn in vars) if (vars[vn]) html.style.setProperty(vn, vars[vn]);
+  }
+  function loadOverview(forceRefresh) {
+    if (busy) return;
+    busy = true; render();
+    req("tools/call", { name: "tft.overview", arguments: { forceRefresh: !!forceRefresh } }).then(function (r) {
+      busy = false;
+      if (r && r.structuredContent) state = r.structuredContent;
+      render();
+    }, function (e) {
+      busy = false; toast = String(e.message || e); render();
+    });
+  }
+  function applyComp(comp, action) {
+    toast = t("正在处理…"); render();
+    req("tools/call", { name: "tft.plan_apply", arguments: { action: action, compId: comp.id } }).then(function (r) {
+      var msg = (r && r.content && r.content[0] && r.content[0].text) || t("操作已完成");
+      toast = msg;
+      loadOverview(false);
+    }, function (e) {
+      toast = String(e.message || e); render();
+    });
+  }
+  function clearTarget() {
+    req("tools/call", { name: "tft.plan_apply", arguments: { action: "clear" } }).then(function () {
+      toast = t("已清空当前目标阵容");
+      loadOverview(false);
+    });
+  }
+  function copyCode(comp) {
+    var code = comp.teamCode || "";
+    if (!code) { applyComp(comp, "encode"); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () {
+        toast = t("已复制官方阵容码") + " · " + comp.name;
+        render();
+      }, function () { applyComp(comp, "encode"); });
+    } else {
+      applyComp(comp, "encode");
+    }
+  }
+  function tempoLabel(tp) {
+    if (tp === "reroll") return t("低费追三");
+    if (tp === "fast9") return t("运营速九");
+    return t("常规速八");
+  }
+  function render() {
+    var root = document.getElementById("app");
+    root.textContent = "";
+    var d = state || {};
+    var today = d.today || {};
+    var comps = Array.isArray(d.comps) ? d.comps : [];
+    var matches = Array.isArray(d.matches) ? d.matches : [];
+    var target = d.targetComp || null;
+
+    root.appendChild(el("div", { class: "topbar" }, [
+      el("span", { class: "brand" }, [icon("tpl-hex"), document.createTextNode(t("云顶之弈"))]),
+      el("span", { class: "pill gold", text: (d.setId || t("同步中")) + (d.patch ? " · " + d.patch : "") }),
+      el("span", { class: "pill " + (d.connected ? "ok" : ""), text: d.connected ? (d.inTftMatch ? (d.queueName || t("云顶对局中")) : t("客户端已连接")) : t("客户端未运行") }),
+      el("span", { class: "pill", text: "v" + VERSION }),
+      el("span", { class: "spacer" }),
+      el("button", { type: "button", class: "btn", disabled: busy ? "disabled" : null, text: busy ? t("刷新中…") : t("刷新赛季资料"), onclick: function () { loadOverview(true); } })
+    ]));
+
+    if (toast) root.appendChild(el("div", { class: "toast", text: toast }));
+
+    root.appendChild(el("div", { class: "kpi-row" }, [
+      el("div", { class: "kpi" }, [el("div", { class: "kpi-label", text: t("今日局数") }), el("div", { class: "kpi-val", text: String(today.games || 0) })]),
+      el("div", { class: "kpi" }, [el("div", { class: "kpi-label", text: t("今日前四 / 登顶") }), el("div", { class: "kpi-val", text: (today.top4 || 0) + " / " + (today.wins || 0) })]),
+      el("div", { class: "kpi" }, [el("div", { class: "kpi-label", text: t("今日场均名次") }), el("div", { class: "kpi-val", text: today.games ? ("#" + Number(today.avgPlacement || 0).toFixed(2)) : "-" })]),
+      el("div", { class: "kpi" }, [el("div", { class: "kpi-label", text: t("收录主流阵容") }), el("div", { class: "kpi-val", text: String(d.compCount || comps.length) })])
+    ]));
+
+    if (target && target.name) {
+      root.appendChild(el("div", { class: "banner" }, [
+        el("span", { class: "tier", text: target.writtenToClient ? t("已写入小队规划器") : t("已锁定目标") }),
+        el("strong", { text: target.name }),
+        target.priorityComponents && target.priorityComponents.length ? el("span", { class: "meta", text: t("优先散件：") + target.priorityComponents.slice(0, 4).join(" / ") }) : null,
+        el("span", { class: "spacer" }),
+        target.teamCode ? el("button", { type: "button", class: "btn", text: t("复制阵容码"), onclick: function () { copyCode(target); } }) : null,
+        el("button", { type: "button", class: "btn", text: t("清空"), onclick: clearTarget })
+      ]));
+    }
+
+    root.appendChild(el("div", { class: "sec-title", text: t("当前赛季主流阵容速查") }));
+    var tempos = [["all", t("全部")], ["reroll", t("低费追三")], ["fast8", t("常规速八")], ["fast9", t("运营速九")]];
+    var searchInput = el("input", { class: "search", placeholder: t("搜索阵容、主C或羁绊…"), value: queryText });
+    searchInput.addEventListener("input", function (e) { queryText = e.target.value || ""; render(); });
+    root.appendChild(el("div", { class: "toolbar" }, [
+      el("div", { class: "tabs" }, tempos.map(function (tp) {
+        return el("button", {
+          type: "button",
+          class: "tab" + (tempoFilter === tp[0] ? " active" : ""),
+          text: tp[1],
+          onclick: function () { tempoFilter = tp[0]; render(); }
+        });
+      })),
+      searchInput
+    ]));
+
+    var q = queryText.trim().toLowerCase();
+    var filtered = comps.filter(function (c) {
+      if (tempoFilter !== "all" && c.tempo !== tempoFilter) return false;
+      if (!q) return true;
+      var hay = [c.name, c.carryName].concat((c.traits || []).map(function (x) { return x.name; })).concat((c.units || []).map(function (u) { return u.name; })).join(" ").toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+
+    if (!filtered.length) {
+      root.appendChild(el("div", { class: "empty", text: busy ? t("正在同步当前赛季官方资料…") : t("暂无匹配阵容，可点击右上角刷新赛季资料。") }));
+    } else {
+      root.appendChild(el("div", { class: "comp-list" }, filtered.map(function (c) {
+        var isPinned = target && target.compId === c.id;
+        return el("div", { class: "comp-card" + (isPinned ? " pinned" : "") }, [
+          el("div", { class: "comp-head" }, [
+            el("span", { class: "tier", text: c.tier || "S" }),
+            el("span", { class: "comp-name", text: c.name || "" }),
+            el("span", { class: "meta", text: tempoLabel(c.tempo) + " · " + (c.targetLevel || 8) + t("人口") }),
+            el("span", { class: "spacer" }),
+            el("button", { type: "button", class: "btn primary", onclick: function () { applyComp(c, "apply"); } }, [icon("tpl-send"), document.createTextNode(t("写入小队规划器"))]),
+            el("button", { type: "button", class: "btn", text: t("复制阵容码"), onclick: function () { copyCode(c); } })
+          ]),
+          el("div", { class: "units" }, (c.units || []).map(function (u) {
+            var cost = Math.max(1, Math.min(5, Number(u.cost) || 1));
+            return el("span", { class: "unit cost-" + cost + (u.isCarry ? " carry" : ""), text: (u.isCarry ? "\u2605" : "") + (u.name || "") + (u.threeStar ? "3\u2605" : "") });
+          })),
+          el("div", { class: "chips" },
+            (c.carryItems || []).slice(0, 3).map(function (it) { return el("span", { class: "chip", text: t("主C：") + it }); })
+            .concat((c.priorityComponents || []).slice(0, 4).map(function (cp) { return el("span", { class: "chip", text: cp }); }))
+          )
+        ]);
+      })));
+    }
+
+    root.appendChild(el("div", { class: "sec-title", text: t("近期云顶战绩") }));
+    if (!matches.length) {
+      root.appendChild(el("div", { class: "empty", text: d.connected ? t("近期暂无云顶对局记录。") : t("打开英雄联盟客户端后自动同步近期云顶战绩。") }));
+    } else {
+      root.appendChild(el("div", { class: "match-list" }, matches.map(function (m) {
+        var p = Number(m.placement) || 0;
+        var cls = p === 1 ? "p1" : (p >= 2 && p <= 4 ? "top4" : "bot4");
+        return el("div", { class: "match-row" }, [
+          el("span", { class: "place " + cls, text: p ? ("#" + p) : "-" }),
+          el("div", {}, [
+            el("div", {}, [
+              el("strong", { text: (m.queueName || t("云顶之弈")) + " · " + (m.level || 0) + t("级") }),
+              el("span", { class: "meta", text: "  " + Math.round((Number(m.durationSeconds) || 0) / 60) + t("分钟") })
+            ]),
+            el("div", { class: "meta", text: (m.traits || []).join(" · ") || (m.units || []).slice(0, 6).join(" / ") })
+          ])
+        ]);
+      })));
+    }
+    reportSize();
+  }
+
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined) {
+      var p = pending[m.id]; if (!p) return; delete pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message || "error")); else p.res(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/host-context-changed") { applyCtx(m.params); render(); }
+    else if (m.method === "ui/resource-teardown" || m.method === "ping") { if (m.id !== undefined) send({ id: m.id, result: {} }); }
+  });
+
+  if (typeof ResizeObserver === "function") new ResizeObserver(reportSize).observe(document.body);
+  if (window.parent === window) { render(); return; }
+  req("ui/initialize", {
+    protocolVersion: PROTOCOL,
+    appInfo: { name: "kotone-plugin-tft-home", version: VERSION },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (init) {
+    applyCtx(init && init.hostContext);
+    notify("ui/notifications/initialized", {});
+    loadOverview(false);
+  }).catch(function () { render(); });
+})();
+</script>
+</body>
+</html>
